@@ -1,8 +1,8 @@
 # Varlock `keychain()` Programmatic `load()` Hang Repro
 
-This is a minimal reproduction for a short-lived Bun process that uses Varlock's programmatic `load()` API with a macOS `keychain(...)` resolver.
+This is a minimal reproduction for a Bun script that imports a library function using Varlock's programmatic `load()` API with a macOS `keychain(...)` resolver.
 
-The observed issue is that the script prints its expected output, but the process may remain alive because the Varlock daemon socket is still open.
+The observed issue is that the host script prints its expected output from the imported function, but the process may remain alive because the Varlock daemon socket is still open.
 
 ## Requirements
 
@@ -70,7 +70,7 @@ If the issue reproduces, the command prints the JSON and then is terminated by t
 In another terminal, find the process:
 
 ```sh
-ps -axo pid,ppid,stat,etime,command | grep 'bun src/repro.ts'
+ps -axo pid,ppid,stat,etime,command | grep 'bun src/run-script.ts'
 ```
 
 Inspect open handles:
@@ -85,18 +85,30 @@ The hanging process may show an open Unix socket connected to Varlock's local en
 ~/.varlock/local-encrypt/daemon.sock
 ```
 
-The daemon process itself is expected to remain running. The issue is that the short-lived client process appears to retain a live socket handle after `await load()` has finished resolving env values.
+The daemon process itself is expected to remain running. The issue is that the host process appears to retain a live socket handle after `await load()` has finished resolving env values.
 
 If the command hangs before printing JSON, macOS is probably still waiting on the first Keychain/biometric approval rather than reproducing this specific post-output hang.
 
 ## Minimal Code
 
+Library code:
+
 ```ts
 import { load } from "varlock";
 
-await load();
+export async function getMessage() {
+  await load();
 
-console.log(JSON.stringify({ ok: true }));
+  return { ok: true };
+}
+```
+
+Host script:
+
+```ts
+import { getMessage } from "./library";
+
+console.log(JSON.stringify(await getMessage()));
 ```
 
 With `.env.schema`:

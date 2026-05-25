@@ -1,16 +1,16 @@
 ## Programmatic `load()` can leave daemon socket open after resolving `keychain(...)`
 
-This repository is a minimal reproduction for a short-lived Bun process that uses Varlock's programmatic `load()` API with a macOS `keychain(...)` resolver.
+This repository is a minimal reproduction for a Bun script that imports a library function using Varlock's programmatic `load()` API with a macOS `keychain(...)` resolver.
 
 The repro uses Varlock through the package import, not through the `varlock` CLI binary.
 
 ### Expected Behavior
 
-After `await load()` resolves environment values and the script prints its output, the process exits normally.
+After `await load()` resolves environment values inside the imported function and the host script prints its output, the process exits normally.
 
 ### Actual Behavior
 
-The script can print its output successfully but remain alive. Inspecting the process with `lsof` shows an open Unix socket connected to Varlock's local encryption daemon socket.
+The host script can print its output successfully but remain alive. Inspecting the process with `lsof` shows an open Unix socket connected to Varlock's local encryption daemon socket.
 
 ### Reproduction
 
@@ -22,14 +22,24 @@ bun run repro
 
 On first run, approve any macOS Keychain or biometric prompt for Varlock's native helper, then run `bun run repro` again if needed.
 
-The minimal program is:
+The library function is:
 
 ```ts
 import { load } from "varlock";
 
-await load();
+export async function getMessage() {
+  await load();
 
-console.log(JSON.stringify({ ok: true }));
+  return { ok: true };
+}
+```
+
+The host script is:
+
+```ts
+import { getMessage } from "./library";
+
+console.log(JSON.stringify(await getMessage()));
 ```
 
 The schema contains:
@@ -43,11 +53,11 @@ VARLOCK_REPRO_SECRET=keychain(service="dev.varlock.repro", account="example")
 After the JSON output is printed, in another terminal:
 
 ```sh
-ps -axo pid,ppid,stat,etime,command | grep 'bun src/repro.ts'
+ps -axo pid,ppid,stat,etime,command | grep 'bun src/run-script.ts'
 lsof -p <pid>
 ```
 
-The client process may still have an open Unix socket connected to:
+The host process may still have an open Unix socket connected to:
 
 ```text
 ~/.varlock/local-encrypt/daemon.sock
