@@ -57,14 +57,6 @@ Actual behavior:
 
 The JSON prints, but the process remains alive.
 
-To make that easier to observe without leaving a process behind:
-
-```sh
-bun run repro:watchdog
-```
-
-If the issue reproduces, the command prints the JSON and then is terminated by the watchdog after 10 seconds.
-
 ## Diagnostics
 
 In another terminal, find the process:
