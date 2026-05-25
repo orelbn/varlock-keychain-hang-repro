@@ -6,7 +6,6 @@
   "scripts": {
     "setup:keychain": "security add-generic-password -U -s dev.varlock.repro -a example -w not-a-real-secret",
     "repro": "bun src/run-script.ts",
-    "repro:watchdog": "perl -e 'alarm 10; exec @ARGV' bun src/run-script.ts"
   },
   "dependencies": {
     "varlock": "1.2.0"
